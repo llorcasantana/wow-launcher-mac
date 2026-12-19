@@ -519,9 +519,9 @@ final class LauncherModel: ObservableObject {
                 try? fm.removeItem(at: tempDir)
                 let ini = """
                 [GENERAL]
-                EffectSearchPaths=.\reshade-shaders\Shaders
-                TextureSearchPaths=.\reshade-shaders\Textures
-                PresetPath=.\wow-launcher-reshade.ini
+                EffectSearchPaths=.\\reshade-shaders\\Shaders
+                TextureSearchPaths=.\\reshade-shaders\\Textures
+                PresetPath=.\\wow-launcher-reshade.ini
                 """
                 try ini.write(to: folder.appendingPathComponent("ReShade.ini"),
                               atomically: true, encoding: .utf8)
