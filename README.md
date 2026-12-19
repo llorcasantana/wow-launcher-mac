@@ -7,6 +7,7 @@ necesitas tener Wine, CrossOver ni Porting Kit instalados.
 
 ![Plataforma](https://img.shields.io/badge/macOS-Apple%20Silicon-black)
 ![Cliente](https://img.shields.io/badge/WoW-3.3.5a-blue)
+![Licencia](https://img.shields.io/badge/licencia-MIT-green)
 
 ## Características
 
@@ -105,7 +106,11 @@ El launcher lanza `wine Wow.exe` con un `WINEPREFIX` propio y el directorio
 de trabajo en la carpeta del juego. `x87sidecar` se activa solo porque va en
 `bin/x87sidecar` del motor; ojo, definir `ROSETTA_X87_PATH=` vacío lo apaga.
 
-## Créditos y licencias
+## Licencia
+
+El código de este launcher se publica bajo licencia [MIT](LICENSE).
+
+El motor integrado conserva sus propias licencias:
 
 - Motor: [MoBetta](https://github.com/rawdata369/MoBetta) (LGPL-2.1), sobre
   Wine de CrossOver (LGPL-2.1), con
