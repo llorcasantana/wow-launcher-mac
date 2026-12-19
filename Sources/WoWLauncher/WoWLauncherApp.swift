@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 import CryptoKit
 
-// WoW Launcher v0.4.2 — WoW 3.3.5a (32-bit, DirectX 9) en Apple Silicon.
+// WoW Launcher v0.4.3 — WoW 3.3.5a (32-bit, DirectX 9) en Apple Silicon.
 // Motor integrado: MoBetta (Wine parcheado + x87sidecar + mtld3d) en
 // Contents/SharedSupport/wine. El usuario elige la CARPETA del juego; el
 // launcher detecta Wow.exe y los realmlist.wtf, y permite cambiar el realm
@@ -519,8 +519,8 @@ final class LauncherModel: ObservableObject {
                 try? fm.removeItem(at: tempDir)
                 let ini = """
                 [GENERAL]
-                EffectSearchPaths=.\\reshade-shaders\\Shaders
-                TextureSearchPaths=.\\reshade-shaders\\Textures
+                EffectSearchPaths=.\\reshade-shaders\\Shaders\\**
+                TextureSearchPaths=.\\reshade-shaders\\Textures\\**
                 PresetPath=.\\wow-launcher-reshade.ini
                 """
                 try ini.write(to: folder.appendingPathComponent("ReShade.ini"),
