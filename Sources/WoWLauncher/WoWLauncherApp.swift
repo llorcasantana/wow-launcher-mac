@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 import CryptoKit
 
-// WoW Launcher v0.4.1 — WoW 3.3.5a (32-bit, DirectX 9) en Apple Silicon.
+// WoW Launcher v0.4.2 — WoW 3.3.5a (32-bit, DirectX 9) en Apple Silicon.
 // Motor integrado: MoBetta (Wine parcheado + x87sidecar + mtld3d) en
 // Contents/SharedSupport/wine. El usuario elige la CARPETA del juego; el
 // launcher detecta Wow.exe y los realmlist.wtf, y permite cambiar el realm
@@ -409,8 +409,34 @@ final class LauncherModel: ObservableObject {
         "Z:" + url.path.replacingOccurrences(of: "/", with: "\\")
     }
 
+    /// Descarga verificada por SHA-256; nil si falla o no coincide.
+    private func downloadVerified(_ urlString: String, sha256: String) -> Data? {
+        guard let url = URL(string: urlString),
+              let data = try? Data(contentsOf: url) else { return nil }
+        let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        return hash == sha256 ? data : nil
+    }
+
+    /// Ejecuta /usr/bin/unzip y devuelve su salida estándar.
+    private func unzipOutput(arguments: [String]) -> Data? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+        process.arguments = arguments
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = Pipe()
+        do {
+            try process.run()
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            return data
+        } catch {
+            return nil
+        }
+    }
+
     func installReShade() {
-        guard let wine = wineURL, let exe = wowExeURL, let folder = gameFolderURL else {
+        guard let folder = gameFolderURL, wowExeURL != nil else {
             status = "Elige primero la carpeta del juego con Wow.exe"
             return
         }
@@ -425,66 +451,99 @@ final class LauncherModel: ObservableObject {
                 try? FileManager.default.copyItem(at: dll, to: backup)
             }
         }
-        status = "Descargando ReShade 6.4.1 oficial…"
-        let setupURL = appSupport.appendingPathComponent("ReShade_Setup_6.4.1.exe")
-        let download = URL(string: "https://reshade.me/downloads/ReShade_Setup_6.4.1.exe")!
-        URLSession.shared.downloadTask(with: download) { [weak self] temp, _, error in
+        status = "Descargando ReShade 6.4.1 oficial y shaders…"
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
-            guard let temp, error == nil,
-                  let data = try? Data(contentsOf: temp) else {
-                DispatchQueue.main.async {
-                    self.status = "No pude descargar ReShade: \(error?.localizedDescription ?? "sin datos")"
-                }
-                return
+            func fail(_ message: String) {
+                DispatchQueue.main.async { self.status = message }
             }
-            let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-            guard hash == "0b974b8263b4a96276b83e86736729197eaa967ca7b3014b6dbc342f25be21ef" else {
-                DispatchQueue.main.async {
-                    self.status = "SHA-256 de ReShade no coincide; no ejecuto nada."
-                }
-                return
-            }
+            // 1) Setup oficial; dentro lleva ReShade32.dll como zip.
+            guard let setup = self.downloadVerified(
+                "https://reshade.me/downloads/ReShade_Setup_6.4.1.exe",
+                sha256: "0b974b8263b4a96276b83e86736729197eaa967ca7b3014b6dbc342f25be21ef")
+            else { fail("No pude descargar/verificar ReShade 6.4.1"); return }
+            let setupURL = self.appSupport.appendingPathComponent("ReShade_Setup_6.4.1.exe")
+            try? FileManager.default.createDirectory(at: self.appSupport, withIntermediateDirectories: true)
+            try? setup.write(to: setupURL)
+            guard let dllData = self.unzipOutput(arguments: ["-p", setupURL.path, "ReShade32.dll"]),
+                  SHA256.hash(data: dllData).map({ String(format: "%02x", $0) }).joined()
+                    == "f7f6739c2c3a8d3e346c9f1ac47c072e0bf694bdb0b2d0c90b82d69e56388548"
+            else { fail("No pude extraer ReShade32.dll del instalador oficial"); return }
+            // 2) Shaders: efectos estándar + SweetFX (CAS, Vibrance, SMAA).
+            guard let standard = self.downloadVerified(
+                "https://codeload.github.com/crosire/reshade-shaders/zip/fd0022170615ce0d8162d219bff07232fa6dd84f",
+                sha256: "a3b110ba5118f3b944d74f0b0746c21280071d389ed98d615bf3c4b3a1778586"),
+                  let sweetfx = self.downloadVerified(
+                "https://codeload.github.com/CeeJayDK/SweetFX/zip/93ddf39b357f5da534ed6d34ba4ec8cc7dcfa361",
+                sha256: "e1e1d6515d29c65fcf115c9692a1c5f91ffb8d9734e6871bcf67ac48588dbbce")
+            else { fail("No pude descargar/verificar los shaders"); return }
+            // 3) Compilador HLSL 32-bit, necesario bajo Wine.
+            guard let compiler = self.downloadVerified(
+                "https://github.com/The-Wineskin-Project/winetricks-archive-mirror/releases/download/d3dcompiler_47/d3dcompiler_47_32.dll",
+                sha256: "2ad0d4987fc4624566b190e747c9d95038443956ed816abfd1e2d389b5ec0851")
+            else { fail("No pude descargar/verificar d3dcompiler_47.dll"); return }
+
             do {
-                try FileManager.default.createDirectory(at: self.appSupport, withIntermediateDirectories: true)
-                try data.write(to: setupURL)
-            } catch {
-                DispatchQueue.main.async {
-                    self.status = "No pude guardar el instalador: \(error.localizedDescription)"
+                try dllData.write(to: folder.appendingPathComponent("d3d9.dll"))
+                try compiler.write(to: folder.appendingPathComponent("d3dcompiler_47.dll"))
+                let shadersDir = folder.appendingPathComponent("reshade-shaders", isDirectory: true)
+                let tempDir = self.appSupport.appendingPathComponent("reshade-tmp", isDirectory: true)
+                try? FileManager.default.removeItem(at: tempDir)
+                try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+                for (data, name) in [(standard, "standard.zip"), (sweetfx, "sweetfx.zip")] {
+                    let zipURL = tempDir.appendingPathComponent(name)
+                    try data.write(to: zipURL)
+                    _ = self.unzipOutput(arguments: ["-o", "-q", zipURL.path, "-d", tempDir.path])
                 }
-                return
-            }
-            // Preset ligero nuestro: sharpen + color + SMAA, valores por defecto.
-            let preset = """
-            [GENERAL]
-            Techniques=ContrastAdaptiveSharpen@CAS.fx,Vibrance@Vibrance.fx,SMAA@SMAA.fx
-            TechniqueSorting=ContrastAdaptiveSharpen@CAS.fx,Vibrance@Vibrance.fx,SMAA@SMAA.fx
-            """
-            try? preset.write(to: folder.appendingPathComponent("wow-launcher-reshade.ini"),
+                // Fusionar Shaders/ y Textures/ de ambos paquetes.
+                let fm = FileManager.default
+                if let roots = try? fm.contentsOfDirectory(at: tempDir, includingPropertiesForKeys: nil) {
+                    for root in roots where root.hasDirectoryPath {
+                        for sub in ["Shaders", "Textures"] {
+                            let src = root.appendingPathComponent(sub, isDirectory: true)
+                            guard fm.fileExists(atPath: src.path) else { continue }
+                            let dst = shadersDir.appendingPathComponent(sub, isDirectory: true)
+                            try fm.createDirectory(at: dst, withIntermediateDirectories: true)
+                            if let items = try? fm.contentsOfDirectory(at: src, includingPropertiesForKeys: nil) {
+                                for item in items {
+                                    let target = dst.appendingPathComponent(item.lastPathComponent)
+                                    if fm.fileExists(atPath: target.path) {
+                                        try? fm.removeItem(at: target)
+                                    }
+                                    try? fm.copyItem(at: item, to: target)
+                                }
+                            }
+                        }
+                    }
+                }
+                try? fm.removeItem(at: tempDir)
+                let ini = """
+                [GENERAL]
+                EffectSearchPaths=.\reshade-shaders\Shaders
+                TextureSearchPaths=.\reshade-shaders\Textures
+                PresetPath=.\wow-launcher-reshade.ini
+                """
+                try ini.write(to: folder.appendingPathComponent("ReShade.ini"),
                               atomically: true, encoding: .utf8)
-            DispatchQueue.main.async {
-                self.status = "Instalador abierto: elige \(self.windowsPath(exe)), API DirectX 9 y efectos estándar. Al terminar, activa el interruptor y juega."
-            }
-            self.runAndWait(executable: wine, arguments: [setupURL.path])
-            // ReShade necesita d3dcompiler_47.dll (32-bit) junto al juego
-            // para compilar los shaders bajo Wine; sin él dice que no ve
-            // la DLL de DirectX. Fuente: espejo de winetricks de Wineskin,
-            // hash fijado.
-            if let compilerURL = URL(string: "https://github.com/The-Wineskin-Project/winetricks-archive-mirror/releases/download/d3dcompiler_47/d3dcompiler_47_32.dll"),
-               let compilerData = try? Data(contentsOf: compilerURL) {
-                let compilerHash = SHA256.hash(data: compilerData)
-                    .map { String(format: "%02x", $0) }.joined()
-                if compilerHash == "2ad0d4987fc4624566b190e747c9d95038443956ed816abfd1e2d389b5ec0851" {
-                    try? compilerData.write(
-                        to: folder.appendingPathComponent("d3dcompiler_47.dll"))
-                }
+                let preset = """
+                [GENERAL]
+                Techniques=ContrastAdaptiveSharpen@CAS.fx,Vibrance@Vibrance.fx,SMAA@SMAA.fx
+                TechniqueSorting=ContrastAdaptiveSharpen@CAS.fx,Vibrance@Vibrance.fx,SMAA@SMAA.fx
+                """
+                try preset.write(to: folder.appendingPathComponent("wow-launcher-reshade.ini"),
+                                 atomically: true, encoding: .utf8)
+            } catch {
+                fail("No pude instalar ReShade: \(error.localizedDescription)")
+                return
             }
             DispatchQueue.main.async {
                 self.refreshReShade()
+                self.reshadeEnabled = self.reshadeInstalled
                 self.status = self.reshadeInstalled
-                    ? "ReShade instalado. Activa el interruptor, juega y pulsa Inicio (fn+←) para el overlay; elige wow-launcher-reshade.ini."
-                    : "El instalador terminó pero no veo d3d9.dll en la carpeta del juego."
+                    ? "ReShade instalado y activado. Juega y pulsa Inicio (fn+←) para el overlay."
+                    : "Algo falló: no veo d3d9.dll en la carpeta del juego."
             }
-        }.resume()
+        }
     }
 
     func uninstallReShade() {
