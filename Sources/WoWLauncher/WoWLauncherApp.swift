@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-// WoW Launcher v0.2 — WoW 3.3.5a (32-bit, DirectX 9) en Apple Silicon.
+// WoW Launcher v0.3 — WoW 3.3.5a (32-bit, DirectX 9) en Apple Silicon.
 // Motor integrado: MoBetta (Wine parcheado + x87sidecar + mtld3d) en
 // Contents/SharedSupport/wine. El usuario elige la CARPETA del juego; el
 // launcher detecta Wow.exe y los realmlist.wtf, y permite cambiar el realm
@@ -15,6 +15,9 @@ final class LauncherModel: ObservableObject {
     @Published var realmListPaths: [String] = []
     @Published var realmListRawText: String = ""
     @Published var showRawRealmList: Bool = false
+    @Published var selectedResolution: String = ""
+    @Published var displayMode: String = "maximized"
+    @Published var currentResolutionText: String = ""
 
     private var gameProcess: Process?
 
@@ -81,6 +84,7 @@ final class LauncherModel: ObservableObject {
 
     func refreshGameFolder() {
         refreshRealmList()
+        refreshDisplayInfo()
         guard let folder = gameFolderURL else { return }
         if let exe = wowExeURL {
             status = "Cliente detectado: \(exe.lastPathComponent) en \(folder.lastPathComponent)"
@@ -212,6 +216,170 @@ final class LauncherModel: ObservableObject {
         } catch {
             status = "No pude guardar realmlist.wtf: \(error.localizedDescription)"
         }
+    }
+
+
+    // MARK: - Pantalla y gráficos (WTF/Config.wtf)
+
+    var configURL: URL? {
+        gameFolderURL?.appendingPathComponent("WTF/Config.wtf")
+    }
+
+    /// Resolución nativa en píxeles de la pantalla principal.
+    var nativeResolution: (Int, Int) {
+        guard let screen = NSScreen.main else { return (1920, 1080) }
+        let scale = screen.backingScaleFactor
+        return (Int(screen.frame.width * scale), Int(screen.frame.height * scale))
+    }
+
+    private func aspectLabel(_ w: Int, _ h: Int) -> String {
+        func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
+        let d = gcd(w, h)
+        let (aw, ah) = (w / d, h / d)
+        if aw <= 32 && ah <= 32 { return "\(aw):\(ah)" }
+        return String(format: "%.2f:1", Double(w) / Double(h))
+    }
+
+    /// Muchas dimensiones: escalas del aspecto nativo + formatos comunes.
+    /// Elegir una con el aspecto de tu pantalla evita que se vea achatado;
+    /// una más ancha muestra más mundo a los lados, no estira.
+    var resolutionOptions: [(value: String, label: String)] {
+        let (nw, nh) = nativeResolution
+        var seen = Set<String>()
+        var options: [(String, String)] = []
+        func add(_ w: Int, _ h: Int, _ note: String) {
+            let value = "\(w)x\(h)"
+            guard w >= 800, h >= 500, !seen.contains(value) else { return }
+            seen.insert(value)
+            options.append((value, "\(value) · \(aspectLabel(w, h))\(note)"))
+        }
+        add(nw, nh, " · nativa de tu pantalla")
+        for factor in [0.85, 0.75, 0.66, 0.5] {
+            let w = Int((Double(nw) * factor / 2).rounded()) * 2
+            let h = Int((Double(nh) * factor / 2).rounded()) * 2
+            add(w, h, " · \(Int(factor * 100))% nativa")
+        }
+        // Formatos comunes: 16:10, 16:9, 21:9, 4:3 y 5:4.
+        for (w, h) in [(2560, 1600), (1920, 1200), (1680, 1050), (1440, 900), (1280, 800),
+                       (3840, 2160), (2560, 1440), (1920, 1080), (1600, 900), (1366, 768), (1280, 720),
+                       (3440, 1440), (2560, 1080),
+                       (1600, 1200), (1024, 768), (1280, 1024)] {
+            add(w, h, "")
+        }
+        return options
+    }
+
+    private func readConfigValue(_ key: String) -> String? {
+        guard let url = configURL,
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        for line in text.components(separatedBy: .newlines) {
+            let parts = line.trimmingCharacters(in: .whitespaces)
+                .split(separator: " ", omittingEmptySubsequences: true)
+            if parts.count >= 3, parts[0].lowercased() == "set",
+               parts[1].lowercased() == key.lowercased() {
+                return String(parts[2]).trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+            }
+        }
+        return nil
+    }
+
+    func refreshDisplayInfo() {
+        if selectedResolution.isEmpty {
+            let (nw, nh) = nativeResolution
+            selectedResolution = "\(nw)x\(nh)"
+        }
+        if let current = readConfigValue("gxResolution") {
+            currentResolutionText = "En Config.wtf ahora: \(current)"
+        } else {
+            currentResolutionText = "Sin gxResolution en Config.wtf (el juego usa su defecto)"
+        }
+    }
+
+    /// Escribe líneas SET en WTF/Config.wtf conservando el resto, con
+    /// respaldo .bak la primera vez. Aplicar con el juego cerrado: WoW
+    /// reescribe Config.wtf al salir y pisaría el cambio.
+    private func applyConfigSettings(_ settings: [(String, String)], success: String) {
+        guard let folder = gameFolderURL else {
+            status = "Elige primero la carpeta del juego"
+            return
+        }
+        if isRunning {
+            status = "Cierra WoW antes de aplicar: al salir reescribe Config.wtf y pisaría el cambio"
+            return
+        }
+        let wtfDir = folder.appendingPathComponent("WTF", isDirectory: true)
+        let url = wtfDir.appendingPathComponent("Config.wtf")
+        do {
+            try FileManager.default.createDirectory(at: wtfDir, withIntermediateDirectories: true)
+            if FileManager.default.fileExists(atPath: url.path) { backupOnce(url) }
+            var text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+            for (key, value) in settings {
+                let line = "SET \(key) \"\(value)\""
+                let pattern = "(?im)^[ \t]*SET[ \t]+\(key)[ \t]+.*$"
+                if let regex = try? NSRegularExpression(pattern: pattern) {
+                    let range = NSRange(text.startIndex..., in: text)
+                    if regex.firstMatch(in: text, range: range) != nil {
+                        text = regex.stringByReplacingMatches(
+                            in: text, range: range,
+                            withTemplate: NSRegularExpression.escapedTemplate(for: line))
+                        continue
+                    }
+                }
+                if !text.isEmpty, !text.hasSuffix("\n") { text += "\n" }
+                text += line + "\n"
+            }
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            refreshDisplayInfo()
+            status = success
+        } catch {
+            status = "No pude escribir Config.wtf: \(error.localizedDescription)"
+        }
+    }
+
+    func applyDisplay() {
+        let window: String
+        let maximize: String
+        switch displayMode {
+        case "fullscreen": window = "0"; maximize = "0"
+        case "windowed": window = "1"; maximize = "0"
+        default: window = "1"; maximize = "1"
+        }
+        applyConfigSettings([
+            ("gxResolution", selectedResolution),
+            ("gxWindow", window),
+            ("gxMaximize", maximize),
+            ("gxAspect", "1"),
+        ], success: "Resolución aplicada: \(selectedResolution). Abre el juego y comprueba que ya no se ve achatado.")
+    }
+
+    /// Calidad máxima segura: todo lo que el cliente permite sin inyectar
+    /// DLLs ni tocar datos del juego. Sombras altas (lo que más FPS cuesta)
+    /// y texturas en alto, no ultra, para no llenar los 2 GB del proceso.
+    func applyMaxQuality() {
+        applyConfigSettings([
+            ("gxMultisample", "8"),
+            ("textureFilteringMode", "5"),
+            ("farclip", "1277"),
+            ("horizonFarclipScale", "6"),
+            ("environmentDetail", "2"),
+            ("groundEffectDensity", "64"),
+            ("groundEffectDist", "140"),
+            ("particleDensity", "1"),
+            ("weatherDensity", "3"),
+            ("projectedTextures", "1"),
+            ("specular", "1"),
+            ("ffxGlow", "1"),
+            ("ffxDeath", "1"),
+            ("shadowMode", "2"),
+            ("extShadowQuality", "5"),
+            ("shadowTextureSize", "2048"),
+            ("componentTextureLevel", "9"),
+            ("worldBaseMip", "0"),
+            ("baseMip", "0"),
+            ("M2UseThreads", "1"),
+            ("M2Faster", "0"),
+            ("screenshotQuality", "10"),
+        ], success: "Calidad máxima aplicada en Config.wtf (respaldo .bak si no existía). Si en ciudad bajan los FPS, baja sombras en el juego.")
     }
 
     // MARK: - Lanzar / matar
@@ -390,6 +558,33 @@ struct ContentView: View {
                     Button("Guardar archivo completo") { model.saveRealmListRaw() }
                         .disabled(model.realmListPaths.isEmpty)
                 }
+            }
+
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Pantalla y gráficos").font(.headline)
+                HStack {
+                    Picker("Resolución", selection: $model.selectedResolution) {
+                        ForEach(model.resolutionOptions, id: \.value) { option in
+                            Text(option.label).tag(option.value)
+                        }
+                    }
+                    .frame(maxWidth: 300)
+                    Picker("Modo", selection: $model.displayMode) {
+                        Text("Ventana maximizada").tag("maximized")
+                        Text("Pantalla completa").tag("fullscreen")
+                        Text("Ventana").tag("windowed")
+                    }
+                    .frame(maxWidth: 220)
+                }
+                HStack {
+                    Button("Aplicar resolución") { model.applyDisplay() }
+                    Button("Calidad máxima") { model.applyMaxQuality() }
+                }
+                Text(model.currentResolutionText)
+                    .font(.caption).foregroundColor(.secondary)
+                Text("Si se ve achatado, elige una resolución con el aspecto de tu pantalla (la nativa). Aplica con el juego cerrado.")
+                    .font(.caption).foregroundColor(.secondary)
             }
 
             HStack(spacing: 10) {

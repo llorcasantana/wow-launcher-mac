@@ -26,6 +26,13 @@ CrossOver or Porting Kit installed.
   `Data/<locale>/`), preserving the rest of the file and creating a `.bak`
   backup. You can also edit the whole file.
 - **Play** button, **Kill Wine** button if the game hangs, and log access.
+- **Display & graphics**: resolution picker with many dimensions (your
+  screen's native size and aspect scales, plus common 16:10 / 16:9 / 21:9 /
+  4:3 formats), window mode, and a **max quality** preset (8x MSAA, 16x
+  anisotropic filtering, max view distance and shadows). Everything is
+  written to your own `WTF/Config.wtf` with a `.bak` backup — no DLL
+  injection, no game-data changes. If the picture looks squashed, pick a
+  resolution matching your screen's aspect ratio (the native one).
 
 ## Requirements
 

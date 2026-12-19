@@ -26,6 +26,13 @@ necesitas tener Wine, CrossOver ni Porting Kit instalados.
   `Data/<locale>/`), conservando el resto del archivo y creando respaldo
   `.bak`. También puedes editar el archivo completo.
 - Botón **Jugar**, botón **Matar Wine** si el juego se cuelga y acceso al log.
+- **Pantalla y gráficos**: selector de resolución con muchas dimensiones
+  (la nativa de tu pantalla y escalas de su aspecto, más formatos comunes
+  16:10 / 16:9 / 21:9 / 4:3), modo de ventana y preset de **calidad
+  máxima** (MSAA 8x, filtrado anisotrópico 16x, distancia de visión y
+  sombras al máximo). Todo se escribe en tu propio `WTF/Config.wtf` con
+  respaldo `.bak`: sin inyectar DLLs ni tocar datos del juego. Si se ve
+  achatado, elige una resolución con el aspecto de tu pantalla (la nativa).
 
 ## Requisitos
 
