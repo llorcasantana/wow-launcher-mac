@@ -33,6 +33,13 @@ CrossOver or Porting Kit installed.
   written to your own `WTF/Config.wtf` with a `.bak` backup — no DLL
   injection, no game-data changes. If the picture looks squashed, pick a
   resolution matching your screen's aspect ratio (the native one).
+- **ReShade (experimental, off by default)**: optional post-processing
+  shaders (sharpening, vibrance, SMAA). Unlike everything above, this
+  **injects a `d3d9.dll` into the game folder and process**, which a
+  private server's anti-cheat may flag. The launcher downloads the official
+  ReShade 6.4.1 setup (SHA-256 verified; 6.5.x doesn't compile shaders
+  under Wine), runs it, and can uninstall it cleanly, restoring any previous
+  `d3d9.dll`. Use at your own risk.
 
 ## Requirements
 

@@ -1,7 +1,8 @@
 import SwiftUI
 import AppKit
+import CryptoKit
 
-// WoW Launcher v0.3 — WoW 3.3.5a (32-bit, DirectX 9) en Apple Silicon.
+// WoW Launcher v0.4 — WoW 3.3.5a (32-bit, DirectX 9) en Apple Silicon.
 // Motor integrado: MoBetta (Wine parcheado + x87sidecar + mtld3d) en
 // Contents/SharedSupport/wine. El usuario elige la CARPETA del juego; el
 // launcher detecta Wow.exe y los realmlist.wtf, y permite cambiar el realm
@@ -18,6 +19,10 @@ final class LauncherModel: ObservableObject {
     @Published var selectedResolution: String = ""
     @Published var displayMode: String = "maximized"
     @Published var currentResolutionText: String = ""
+    @Published var reshadeEnabled: Bool = UserDefaults.standard.bool(forKey: "reshadeEnabled") {
+        didSet { UserDefaults.standard.set(reshadeEnabled, forKey: "reshadeEnabled") }
+    }
+    @Published var reshadeInstalled: Bool = false
 
     private var gameProcess: Process?
 
@@ -85,6 +90,7 @@ final class LauncherModel: ObservableObject {
     func refreshGameFolder() {
         refreshRealmList()
         refreshDisplayInfo()
+        refreshReShade()
         guard let folder = gameFolderURL else { return }
         if let exe = wowExeURL {
             status = "Cliente detectado: \(exe.lastPathComponent) en \(folder.lastPathComponent)"
@@ -382,13 +388,121 @@ final class LauncherModel: ObservableObject {
         ], success: "Calidad máxima aplicada en Config.wtf (respaldo .bak si no existía). Si en ciudad bajan los FPS, baja sombras en el juego.")
     }
 
+
+    // MARK: - ReShade (EXPERIMENTAL, inyección de DLL)
+    //
+    // OJO: esto rompe la regla de oro de MoBetta (nada inyectado, carpeta
+    // del juego intacta). ReShade deja un d3d9.dll junto a Wow.exe y se
+    // carga dentro del proceso: un anti-cheat puede marcarlo. Es opt-in,
+    // viene apagado y se desinstala borrando sus archivos.
+    // Versión fijada 6.4.1: la 6.5.x no compila shaders bajo Wine.
+
+    private var reshadeDLL: URL? { gameFolderURL?.appendingPathComponent("d3d9.dll") }
+
+    func refreshReShade() {
+        reshadeInstalled = reshadeDLL.map {
+            FileManager.default.fileExists(atPath: $0.path)
+        } ?? false
+    }
+
+    private func windowsPath(_ url: URL) -> String {
+        "Z:" + url.path.replacingOccurrences(of: "/", with: "\\")
+    }
+
+    func installReShade() {
+        guard let wine = wineURL, let exe = wowExeURL, let folder = gameFolderURL else {
+            status = "Elige primero la carpeta del juego con Wow.exe"
+            return
+        }
+        if isRunning {
+            status = "Cierra WoW antes de instalar ReShade"
+            return
+        }
+        // Si ya hay un d3d9.dll (p. ej. de un pack HD), respaldo antes de pisarlo.
+        if let dll = reshadeDLL, FileManager.default.fileExists(atPath: dll.path) {
+            let backup = folder.appendingPathComponent("d3d9.dll.pre-reshade.bak")
+            if !FileManager.default.fileExists(atPath: backup.path) {
+                try? FileManager.default.copyItem(at: dll, to: backup)
+            }
+        }
+        status = "Descargando ReShade 6.4.1 oficial…"
+        let setupURL = appSupport.appendingPathComponent("ReShade_Setup_6.4.1.exe")
+        let download = URL(string: "https://reshade.me/downloads/ReShade_Setup_6.4.1.exe")!
+        URLSession.shared.downloadTask(with: download) { [weak self] temp, _, error in
+            guard let self else { return }
+            guard let temp, error == nil,
+                  let data = try? Data(contentsOf: temp) else {
+                DispatchQueue.main.async {
+                    self.status = "No pude descargar ReShade: \(error?.localizedDescription ?? "sin datos")"
+                }
+                return
+            }
+            let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+            guard hash == "0b974b8263b4a96276b83e86736729197eaa967ca7b3014b6dbc342f25be21ef" else {
+                DispatchQueue.main.async {
+                    self.status = "SHA-256 de ReShade no coincide; no ejecuto nada."
+                }
+                return
+            }
+            do {
+                try FileManager.default.createDirectory(at: self.appSupport, withIntermediateDirectories: true)
+                try data.write(to: setupURL)
+            } catch {
+                DispatchQueue.main.async {
+                    self.status = "No pude guardar el instalador: \(error.localizedDescription)"
+                }
+                return
+            }
+            // Preset ligero nuestro: sharpen + color + SMAA, valores por defecto.
+            let preset = """
+            [GENERAL]
+            Techniques=ContrastAdaptiveSharpen@CAS.fx,Vibrance@Vibrance.fx,SMAA@SMAA.fx
+            TechniqueSorting=ContrastAdaptiveSharpen@CAS.fx,Vibrance@Vibrance.fx,SMAA@SMAA.fx
+            """
+            try? preset.write(to: folder.appendingPathComponent("wow-launcher-reshade.ini"),
+                              atomically: true, encoding: .utf8)
+            DispatchQueue.main.async {
+                self.status = "Instalador abierto: elige \(self.windowsPath(exe)), API DirectX 9 y efectos estándar. Al terminar, activa el interruptor y juega."
+            }
+            self.runAndWait(executable: wine, arguments: [setupURL.path])
+            DispatchQueue.main.async {
+                self.refreshReShade()
+                self.status = self.reshadeInstalled
+                    ? "ReShade instalado. Activa el interruptor, juega y pulsa Inicio (fn+←) para el overlay; elige wow-launcher-reshade.ini."
+                    : "El instalador terminó pero no veo d3d9.dll en la carpeta del juego."
+            }
+        }.resume()
+    }
+
+    func uninstallReShade() {
+        guard let folder = gameFolderURL else { return }
+        if isRunning {
+            status = "Cierra WoW antes de desinstalar ReShade"
+            return
+        }
+        for name in ["d3d9.dll", "ReShade.ini", "ReShade.log",
+                     "wow-launcher-reshade.ini", "reshade-shaders"] {
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+        }
+        // Restaurar un d3d9.dll previo si lo respaldamos.
+        let backup = folder.appendingPathComponent("d3d9.dll.pre-reshade.bak")
+        if FileManager.default.fileExists(atPath: backup.path), let dll = reshadeDLL {
+            try? FileManager.default.moveItem(at: backup, to: dll)
+        }
+        reshadeEnabled = false
+        refreshReShade()
+        status = "ReShade desinstalado: carpeta del juego como antes."
+    }
+
     // MARK: - Lanzar / matar
 
     private func wineEnvironment() -> [String: String] {
         var env = ProcessInfo.processInfo.environment
         env["WINEPREFIX"] = prefixURL.path
         env["WINEDEBUG"] = "fixme-all"
-        env["WINEDLLOVERRIDES"] = "mscoree,mshtml="
+        env["WINEDLLOVERRIDES"] = (reshadeEnabled && reshadeInstalled)
+            ? "mscoree,mshtml=;d3d9=native,builtin"
+            : "mscoree,mshtml="
         // OJO: no poner ROSETTA_X87_PATH vacío; eso apaga x87sidecar.
         // Sin la variable, el motor usa bin/x87sidecar automáticamente.
         env.removeValue(forKey: "ROSETTA_X87_PATH")
@@ -584,6 +698,22 @@ struct ContentView: View {
                 Text(model.currentResolutionText)
                     .font(.caption).foregroundColor(.secondary)
                 Text("Si se ve achatado, elige una resolución con el aspecto de tu pantalla (la nativa). Aplica con el juego cerrado.")
+                    .font(.caption).foregroundColor(.secondary)
+            }
+
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("ReShade (experimental)").font(.headline)
+                Toggle("Activar ReShade al jugar", isOn: $model.reshadeEnabled)
+                    .disabled(!model.reshadeInstalled)
+                HStack {
+                    Button(model.reshadeInstalled ? "Reinstalar ReShade" : "Instalar ReShade 6.4.1") {
+                        model.installReShade()
+                    }
+                    Button("Desinstalar") { model.uninstallReShade() }
+                        .disabled(!model.reshadeInstalled)
+                }
+                Text("Inyecta un d3d9.dll en el juego: puede marcarlo el anti-cheat de tu servidor. Apagado por defecto y reversible con Desinstalar. Overlay en el juego: Inicio (fn+←).")
                     .font(.caption).foregroundColor(.secondary)
             }
 

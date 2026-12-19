@@ -33,6 +33,13 @@ necesitas tener Wine, CrossOver ni Porting Kit instalados.
   sombras al máximo). Todo se escribe en tu propio `WTF/Config.wtf` con
   respaldo `.bak`: sin inyectar DLLs ni tocar datos del juego. Si se ve
   achatado, elige una resolución con el aspecto de tu pantalla (la nativa).
+- **ReShade (experimental, apagado por defecto)**: shaders de postproceso
+  opcionales (sharpening, vibrance, SMAA). A diferencia de todo lo anterior,
+  esto **inyecta un `d3d9.dll` en la carpeta y el proceso del juego**, algo
+  que el anti-cheat de un servidor privado puede marcar. El launcher descarga
+  el instalador oficial de ReShade 6.4.1 (SHA-256 verificado; la 6.5.x no
+  compila shaders bajo Wine), lo ejecuta y puede desinstalarlo limpio,
+  restaurando un `d3d9.dll` previo si lo había. Úsalo bajo tu riesgo.
 
 ## Requisitos
 
