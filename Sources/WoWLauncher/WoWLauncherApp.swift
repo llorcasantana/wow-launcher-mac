@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 import CryptoKit
 
-// WoW Launcher v0.4.3 — WoW 3.3.5a (32-bit, DirectX 9) en Apple Silicon.
+// WoW Launcher v0.5 — WoW 3.3.5a (32-bit, DirectX 9) en Apple Silicon.
 // Motor integrado: MoBetta (Wine parcheado + x87sidecar + mtld3d) en
 // Contents/SharedSupport/wine. El usuario elige la CARPETA del juego; el
 // launcher detecta Wow.exe y los realmlist.wtf, y permite cambiar el realm
@@ -260,6 +260,11 @@ final class LauncherModel: ObservableObject {
             options.append((value, "\(value) · \(aspectLabel(w, h))\(note)"))
         }
         add(nw, nh, " · nativa de tu pantalla")
+        for factor in [1.25, 1.5, 2.0] {
+            let w = Int((Double(nw) * factor / 2).rounded()) * 2
+            let h = Int((Double(nh) * factor / 2).rounded()) * 2
+            add(w, h, " · supersampling \(Int(factor * 100))%")
+        }
         for factor in [0.85, 0.75, 0.66, 0.5] {
             let w = Int((Double(nw) * factor / 2).rounded()) * 2
             let h = Int((Double(nh) * factor / 2).rounded()) * 2
@@ -532,6 +537,14 @@ final class LauncherModel: ObservableObject {
                 """
                 try preset.write(to: folder.appendingPathComponent("wow-launcher-reshade.ini"),
                                  atomically: true, encoding: .utf8)
+                let strongPreset = """
+                [GENERAL]
+                Techniques=ContrastAdaptiveSharpen@CAS.fx,LumaSharpen@LumaSharpen.fx,Deband@Deband.fx,Vibrance@Vibrance.fx,SMAA@SMAA.fx
+                TechniqueSorting=ContrastAdaptiveSharpen@CAS.fx,LumaSharpen@LumaSharpen.fx,Deband@Deband.fx,Vibrance@Vibrance.fx,SMAA@SMAA.fx
+                """
+                try strongPreset.write(
+                    to: folder.appendingPathComponent("wow-launcher-reshade-fuerte.ini"),
+                    atomically: true, encoding: .utf8)
             } catch {
                 fail("No pude instalar ReShade: \(error.localizedDescription)")
                 return
@@ -553,7 +566,8 @@ final class LauncherModel: ObservableObject {
             return
         }
         for name in ["d3d9.dll", "d3dcompiler_47.dll", "ReShade.ini", "ReShade.log",
-                     "wow-launcher-reshade.ini", "reshade-shaders"] {
+                     "wow-launcher-reshade.ini", "wow-launcher-reshade-fuerte.ini",
+                     "reshade-shaders"] {
             try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
         }
         // Restaurar un d3d9.dll previo si lo respaldamos.
@@ -769,7 +783,7 @@ struct ContentView: View {
                 }
                 Text(model.currentResolutionText)
                     .font(.caption).foregroundColor(.secondary)
-                Text("Si se ve achatado, elige una resolución con el aspecto de tu pantalla (la nativa). Aplica con el juego cerrado.")
+                Text("Si se ve achatado, elige una resolución con el aspecto de tu pantalla (la nativa). Supersampling (125-200%) renderiza por encima y da nitidez real; úsalo en ventana maximizada. Aplica con el juego cerrado.")
                     .font(.caption).foregroundColor(.secondary)
             }
 
