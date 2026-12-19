@@ -1,40 +1,42 @@
-# WoW Launcher para Mac
+# WoW Launcher for Mac
 
-Launcher nativo para macOS que abre **World of Warcraft 3.3.5a** (cliente
-Windows de 32 bits, DirectX 9) en Macs con **Apple Silicon**, pensado para
-servidores privados. El motor Wine va **integrado dentro de la app**: no
-necesitas tener Wine, CrossOver ni Porting Kit instalados.
+**English** · [Español](README.es.md)
 
-![Plataforma](https://img.shields.io/badge/macOS-Apple%20Silicon-black)
-![Cliente](https://img.shields.io/badge/WoW-3.3.5a-blue)
-![Licencia](https://img.shields.io/badge/licencia-MIT-green)
+A native macOS launcher that runs **World of Warcraft 3.3.5a** (the 32-bit
+Windows client, DirectX 9) on **Apple Silicon** Macs, built for private
+servers. The Wine engine is **bundled inside the app**: you don't need Wine,
+CrossOver or Porting Kit installed.
 
-## Características
+![Platform](https://img.shields.io/badge/macOS-Apple%20Silicon-black)
+![Client](https://img.shields.io/badge/WoW-3.3.5a-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
 
-- **Motor integrado**: [MoBetta](https://github.com/rawdata369/MoBetta)
-  v1.0.7, un motor Wine hecho para 3.3.5a en Apple Silicon. Corrige el crash
-  ERROR #132 en selección de personaje, acelera la matemática x87 con
-  `x87sidecar` y traduce Direct3D 9 a Metal con `mtld3d`.
-- **Sin parchear el juego**: no modifica archivos del cliente ni inyecta DLLs
-  en el proceso, importante frente a anti-cheats de servidores privados.
-- **Selector de carpeta**: eliges la raíz del cliente y el launcher detecta
-  `Wow.exe` automáticamente. La carpeta queda guardada.
-- **Editor de realm**: escribe el host de tu servidor y actualiza la línea
-  `set realmlist` en todos los `realmlist.wtf` detectados (raíz del cliente y
-  `Data/<locale>/`), conservando el resto del archivo y creando respaldo
-  `.bak`. También puedes editar el archivo completo.
-- Botón **Jugar**, botón **Matar Wine** si el juego se cuelga y acceso al log.
+## Features
 
-## Requisitos
+- **Bundled engine**: [MoBetta](https://github.com/rawdata369/MoBetta)
+  v1.0.7, a Wine engine built for 3.3.5a on Apple Silicon. It fixes the
+  ERROR #132 crash at character selection, speeds up x87 math with
+  `x87sidecar`, and translates Direct3D 9 to Metal with `mtld3d`.
+- **No game patching**: it doesn't modify client files or inject DLLs into
+  the process, which matters with private-server anti-cheats.
+- **Folder picker**: choose the client root folder and the launcher detects
+  `Wow.exe` automatically. The folder is remembered.
+- **Realm editor**: type your server host and it updates the
+  `set realmlist` line in every `realmlist.wtf` it finds (client root and
+  `Data/<locale>/`), preserving the rest of the file and creating a `.bak`
+  backup. You can also edit the whole file.
+- **Play** button, **Kill Wine** button if the game hangs, and log access.
 
-- Mac con Apple Silicon (M1 o posterior).
-- Rosetta 2. Si falta, instálalo con:
+## Requirements
+
+- Apple Silicon Mac (M1 or later).
+- Rosetta 2. If it's missing, install it with:
   `softwareupdate --install-rosetta --agree-to-license`
-- Xcode Command Line Tools para compilar: `xcode-select --install`
-- Tu propio cliente WoW 3.3.5a. Este repo **no** incluye archivos del juego.
-- Opcional: `brew install sevenzip` si la extracción del motor falla.
+- Xcode Command Line Tools to build: `xcode-select --install`
+- Your own WoW 3.3.5a client. This repo does **not** include game files.
+- Optional: `brew install sevenzip` if extracting the engine fails.
 
-## Cómo se ejecuta
+## How to run it
 
 ```bash
 git clone https://github.com/llorcasantana/wow-launcher-mac.git
@@ -43,80 +45,80 @@ bash build.sh
 open "build/WoW Launcher.app"
 ```
 
-`build.sh` hace todo el trabajo:
+`build.sh` does all the work:
 
-1. Descarga el motor MoBetta v1.0.7 desde su release oficial en GitHub
-   (con reanudación si la descarga se corta).
-2. Verifica su SHA-256 antes de usarlo:
+1. Downloads the MoBetta v1.0.7 engine from its official GitHub release
+   (resuming if the download is interrupted).
+2. Verifies its SHA-256 before using it:
    `c9d298230642a6b045526251e12a24e4eb8a8709e16db3d72a2ec3d165b0d409`
-3. Compila el launcher SwiftUI nativo (arm64).
-4. Integra el motor en `WoW Launcher.app/Contents/SharedSupport/wine`.
-5. Firma la app de forma ad-hoc.
+3. Compiles the native SwiftUI launcher (arm64).
+4. Bundles the engine into `WoW Launcher.app/Contents/SharedSupport/wine`.
+5. Ad-hoc signs the app.
 
-La app resultante pesa varios cientos de MB por el motor integrado. Como no
-está notarizada, la primera vez macOS puede bloquearla: clic derecho sobre la
-app → **Abrir**.
+The resulting app weighs several hundred MB because of the bundled engine.
+Since it isn't notarized, macOS may block it the first time: right-click the
+app → **Open**.
 
-Si ya descargaste el motor a mano, puedes reutilizarlo:
+If you already downloaded the engine manually, you can reuse it:
 
 ```bash
 ENGINE_ARCHIVE=~/Downloads/WS12WineCX26.3_Mobetta.tar.7z bash build.sh
 ```
 
-## Uso
+## Usage
 
-1. Abre **WoW Launcher.app**.
-2. Pulsa **Elegir carpeta…** y selecciona la carpeta raíz de tu cliente
-   3.3.5a (donde está `Wow.exe`).
-3. En **Realm** escribe el host de tu servidor, por ejemplo
-   `logon.miservidor.com`, y pulsa **Guardar realm**.
-4. Pulsa **▶ Jugar**. La primera vez se crea el prefix de Wine y tarda un
-   poco más.
+1. Open **WoW Launcher.app**.
+2. Click **Elegir carpeta…** (Choose folder) and select your 3.3.5a client
+   root folder (where `Wow.exe` lives).
+3. Under **Realm**, type your server host, e.g. `logon.myserver.com`, and
+   click **Guardar realm** (Save realm).
+4. Click **▶ Jugar** (Play). The first run creates the Wine prefix and takes
+   a bit longer.
 
-El cliente queda donde lo tengas; la app no lo copia. Los datos del launcher
-viven fuera de la app:
+Your client stays where it is; the app doesn't copy it. Launcher data lives
+outside the app:
 
-- Prefix de Wine: `~/Library/Application Support/WoWLauncher/prefix`
+- Wine prefix: `~/Library/Application Support/WoWLauncher/prefix`
 - Log: `~/Library/Application Support/WoWLauncher/wine.log`
 
-## Problemas frecuentes
+## Troubleshooting
 
-- **«Falta Rosetta 2»**: ejecuta
-  `softwareupdate --install-rosetta --agree-to-license` y vuelve a abrir.
-- **macOS bloquea la app**: clic derecho → **Abrir** (firma ad-hoc, sin
-  notarizar).
-- **No detecta `Wow.exe`**: elige la raíz del cliente, no `Data/` ni
+- **"Falta Rosetta 2"** (Rosetta 2 missing): run
+  `softwareupdate --install-rosetta --agree-to-license` and reopen.
+- **macOS blocks the app**: right-click → **Open** (ad-hoc signed, not
+  notarized).
+- **`Wow.exe` not detected**: choose the client root, not `Data/` or
   `Interface/`.
-- **El juego se cuelga**: pulsa **Matar Wine** y revisa el log con
-  **Ver log**.
-- **La descarga del motor se corta**: vuelve a correr `bash build.sh`; la
-  descarga reanuda desde `build/cache/`.
+- **The game hangs**: click **Matar Wine** (Kill Wine) and check the log
+  with **Ver log** (View log).
+- **Engine download interrupted**: run `bash build.sh` again; the download
+  resumes from `build/cache/`.
 
-## Cómo funciona por dentro
+## How it works
 
 ```text
 WoW Launcher.app/
-  Contents/MacOS/WoWLauncher          ← launcher SwiftUI (arm64)
-  Contents/SharedSupport/wine/        ← motor MoBetta (Wine x86_64 vía Rosetta 2)
+  Contents/MacOS/WoWLauncher          ← SwiftUI launcher (arm64)
+  Contents/SharedSupport/wine/        ← MoBetta engine (x86_64 Wine via Rosetta 2)
     bin/wine, bin/wineserver, bin/x87sidecar
-    lib/wine/…                        ← ntdll parcheado, mtld3d (D3D9 → Metal)
+    lib/wine/…                        ← patched ntdll, mtld3d (D3D9 → Metal)
 ```
 
-El launcher lanza `wine Wow.exe` con un `WINEPREFIX` propio y el directorio
-de trabajo en la carpeta del juego. `x87sidecar` se activa solo porque va en
-`bin/x87sidecar` del motor; ojo, definir `ROSETTA_X87_PATH=` vacío lo apaga.
+The launcher runs `wine Wow.exe` with its own `WINEPREFIX` and the game
+folder as working directory. `x87sidecar` activates on its own because it
+ships in the engine's `bin/x87sidecar`; note that setting
+`ROSETTA_X87_PATH=` to an empty value turns it off.
 
-## Licencia
+## License
 
-El código de este launcher se publica bajo licencia [MIT](LICENSE).
+This launcher's code is released under the [MIT](LICENSE) license.
 
-El motor integrado conserva sus propias licencias:
+The bundled engine keeps its own licenses:
 
-- Motor: [MoBetta](https://github.com/rawdata369/MoBetta) (LGPL-2.1), sobre
-  Wine de CrossOver (LGPL-2.1), con
-  [x87sidecar](https://github.com/athei/x87sidecar) (MIT) y `mtld3d` (Zlib).
-  Las licencias viajan dentro de la app en
+- Engine: [MoBetta](https://github.com/rawdata369/MoBetta) (LGPL-2.1), on top
+  of CrossOver's Wine (LGPL-2.1), with
+  [x87sidecar](https://github.com/athei/x87sidecar) (MIT) and `mtld3d`
+  (Zlib). The licenses ship inside the app under
   `Contents/SharedSupport/wine/share/doc/`.
-- Este proyecto no está afiliado a Blizzard Entertainment ni a ningún
-  servidor privado. Úsalo con tu propio cliente y bajo las reglas de tu
-  servidor.
+- This project is not affiliated with Blizzard Entertainment or any private
+  server. Use it with your own client and under your server's rules.
