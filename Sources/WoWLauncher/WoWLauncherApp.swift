@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 import CryptoKit
 
-// WoW Launcher v0.4 — WoW 3.3.5a (32-bit, DirectX 9) en Apple Silicon.
+// WoW Launcher v0.4.1 — WoW 3.3.5a (32-bit, DirectX 9) en Apple Silicon.
 // Motor integrado: MoBetta (Wine parcheado + x87sidecar + mtld3d) en
 // Contents/SharedSupport/wine. El usuario elige la CARPETA del juego; el
 // launcher detecta Wow.exe y los realmlist.wtf, y permite cambiar el realm
@@ -465,6 +465,19 @@ final class LauncherModel: ObservableObject {
                 self.status = "Instalador abierto: elige \(self.windowsPath(exe)), API DirectX 9 y efectos estándar. Al terminar, activa el interruptor y juega."
             }
             self.runAndWait(executable: wine, arguments: [setupURL.path])
+            // ReShade necesita d3dcompiler_47.dll (32-bit) junto al juego
+            // para compilar los shaders bajo Wine; sin él dice que no ve
+            // la DLL de DirectX. Fuente: espejo de winetricks de Wineskin,
+            // hash fijado.
+            if let compilerURL = URL(string: "https://github.com/The-Wineskin-Project/winetricks-archive-mirror/releases/download/d3dcompiler_47/d3dcompiler_47_32.dll"),
+               let compilerData = try? Data(contentsOf: compilerURL) {
+                let compilerHash = SHA256.hash(data: compilerData)
+                    .map { String(format: "%02x", $0) }.joined()
+                if compilerHash == "2ad0d4987fc4624566b190e747c9d95038443956ed816abfd1e2d389b5ec0851" {
+                    try? compilerData.write(
+                        to: folder.appendingPathComponent("d3dcompiler_47.dll"))
+                }
+            }
             DispatchQueue.main.async {
                 self.refreshReShade()
                 self.status = self.reshadeInstalled
@@ -480,7 +493,7 @@ final class LauncherModel: ObservableObject {
             status = "Cierra WoW antes de desinstalar ReShade"
             return
         }
-        for name in ["d3d9.dll", "ReShade.ini", "ReShade.log",
+        for name in ["d3d9.dll", "d3dcompiler_47.dll", "ReShade.ini", "ReShade.log",
                      "wow-launcher-reshade.ini", "reshade-shaders"] {
             try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
         }
@@ -501,7 +514,7 @@ final class LauncherModel: ObservableObject {
         env["WINEPREFIX"] = prefixURL.path
         env["WINEDEBUG"] = "fixme-all"
         env["WINEDLLOVERRIDES"] = (reshadeEnabled && reshadeInstalled)
-            ? "mscoree,mshtml=;d3d9=native,builtin"
+            ? "mscoree,mshtml=;d3d9=native,builtin;d3dcompiler_47=native"
             : "mscoree,mshtml="
         // OJO: no poner ROSETTA_X87_PATH vacío; eso apaga x87sidecar.
         // Sin la variable, el motor usa bin/x87sidecar automáticamente.
