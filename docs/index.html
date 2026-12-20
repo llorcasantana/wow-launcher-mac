@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WoW Launcher for Mac — WoW 3.3.5a on Apple Silicon</title>
+<meta name="description" content="Native macOS launcher that runs World of Warcraft 3.3.5a on Apple Silicon Macs. Wine engine bundled inside the app. Free and open source.">
+<style>
+  :root{--bg:#0b1020;--card:#141b33;--text:#e8ecf8;--muted:#9aa6c7;--accent:#f0b429;--accent2:#4cc2ff}
+  *{box-sizing:border-box} body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:radial-gradient(1000px 500px at 50% -10%,#1d2a52,var(--bg));color:var(--text);line-height:1.6}
+  .wrap{max-width:860px;margin:0 auto;padding:48px 20px 64px}
+  h1{font-size:2.6rem;margin:.2em 0 .1em} h2{margin-top:2em}
+  .sub{color:var(--muted);font-size:1.15rem}
+  .btns{display:flex;gap:12px;flex-wrap:wrap;margin:28px 0}
+  .btn{display:inline-block;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:600}
+  .btn.primary{background:var(--accent);color:#1a1405}
+  .btn.ghost{border:1px solid #33406b;color:var(--text)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+  .card{background:var(--card);border:1px solid #232f57;border-radius:14px;padding:18px}
+  .card h3{margin:.1em 0 .4em;font-size:1.02rem} .card p{margin:0;color:var(--muted);font-size:.95rem}
+  code{background:#0e1530;padding:2px 7px;border-radius:6px}
+  pre{background:#0e1530;border:1px solid #232f57;border-radius:12px;padding:16px;overflow:auto}
+  .note{border-left:3px solid var(--accent2);padding:4px 14px;color:var(--muted)}
+  footer{margin-top:48px;color:var(--muted);font-size:.9rem}
+  a{color:var(--accent2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>⚔️ WoW Launcher for Mac</h1>
+  <p class="sub">Play <strong>World of Warcraft 3.3.5a</strong> (Wrath of the Lich King, 32-bit Windows client) on your <strong>Apple Silicon Mac</strong> — built for private servers. The Wine engine is bundled inside the app: no Wine, CrossOver or Porting Kit needed.</p>
+  <p class="sub">Juega <strong>WoW 3.3.5a</strong> en tu Mac <strong>Apple Silicon</strong>, pensado para servidores privados. El motor Wine va dentro de la app.</p>
+
+  <div class="btns">
+    <a class="btn primary" href="https://github.com/llorcasantana/wow-launcher-mac/releases/latest">⬇ Download the app / Descargar la app</a>
+    <a class="btn ghost" href="https://github.com/llorcasantana/wow-launcher-mac">View on GitHub</a>
+  </div>
+
+  <div class="grid">
+    <div class="card"><h3>🍷 Bundled engine</h3><p>MoBetta Wine engine inside the app, with the ERROR #132 fix, x87sidecar speed-up and Direct3D 9 → Metal translation.</p></div>
+    <div class="card"><h3>🛡️ No game patching</h3><p>Doesn't modify client files or inject DLLs by default — safe with private-server anti-cheats.</p></div>
+    <div class="card"><h3>🌐 Realm editor</h3><p>Type your server host and it updates every <code>realmlist.wtf</code>, with backups.</p></div>
+    <div class="card"><h3>🖥️ Display &amp; graphics</h3><p>Resolution picker, window modes, supersampling and a max-quality preset written to your own <code>Config.wtf</code>.</p></div>
+    <div class="card"><h3>✨ ReShade (experimental)</h3><p>Optional post-processing shaders, off by default. Use at your own risk.</p></div>
+    <div class="card"><h3>🆓 Free &amp; open source</h3><p>MIT licensed. No game files included — bring your own 3.3.5a client.</p></div>
+  </div>
+
+  <h2>Install / Instalación</h2>
+  <ol>
+    <li>Download <strong>WoW-Launcher-macOS.zip</strong> from the <a href="https://github.com/llorcasantana/wow-launcher-mac/releases/latest">latest release</a> and unzip it.</li>
+    <li>Move <strong>WoW Launcher.app</strong> wherever you like (e.g. Applications).</li>
+    <li>First launch: right-click the app → <strong>Open</strong> (it's ad-hoc signed, not notarized).</li>
+    <li>Pick your 3.3.5a client folder, set your realm, hit <strong>▶ Play</strong>.</li>
+  </ol>
+  <p class="note">Requirements: Apple Silicon Mac (M1 or later) with Rosetta 2, and your own WoW 3.3.5a client. This project does not include game files and is not affiliated with Blizzard Entertainment.</p>
+
+  <h2>Build it yourself / Compílalo tú</h2>
+  <pre>git clone https://github.com/llorcasantana/wow-launcher-mac.git
+cd wow-launcher-mac
+bash build.sh
+open "build/WoW Launcher.app"</pre>
+
+  <footer>MIT License · Engine: <a href="https://github.com/rawdata369/MoBetta">MoBetta</a> (Wine, LGPL) · <a href="https://github.com/llorcasantana/wow-launcher-mac/blob/main/README.es.md">README en español</a></footer>
+</div>
+</body>
+</html>
