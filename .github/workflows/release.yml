@@ -1,0 +1,48 @@
+name: Build and release macOS app
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version tag (e.g. v0.5.0)"
+        required: true
+        default: "v0.5.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    # macos-14 runners are Apple Silicon (arm64), same as the target Macs.
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build WoW Launcher.app (engine bundled)
+        run: bash build.sh
+
+      - name: Package zip + checksum
+        run: |
+          cd build
+          ditto -c -k --sequesterRsrc --keepParent "WoW Launcher.app" "WoW-Launcher-macOS.zip"
+          shasum -a 256 "WoW-Launcher-macOS.zip" > "WoW-Launcher-macOS.zip.sha256"
+          ls -lh WoW-Launcher-macOS.zip*
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version || github.ref_name }}
+        run: |
+          NOTES="Compiled **WoW Launcher.app** for Apple Silicon Macs, with the MoBetta Wine engine bundled inside — no Wine/CrossOver needed.
+
+          **Install:** download \`WoW-Launcher-macOS.zip\`, unzip, move the app where you like, then right-click → **Open** the first time (ad-hoc signed, not notarized). Pick your own WoW 3.3.5a client folder, set your realm and play.
+
+          Requires an Apple Silicon Mac (M1 or later) with Rosetta 2. No game files included."
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            gh release upload "$VERSION" build/WoW-Launcher-macOS.zip build/WoW-Launcher-macOS.zip.sha256 --clobber
+          else
+            gh release create "$VERSION" build/WoW-Launcher-macOS.zip build/WoW-Launcher-macOS.zip.sha256 \
+              --title "WoW Launcher $VERSION" --notes "$NOTES"
+          fi
