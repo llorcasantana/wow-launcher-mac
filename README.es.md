@@ -1,5 +1,7 @@
 # WoW Launcher para Mac
 
+![WoW Launcher para Mac](docs/banner.png)
+
 **Español** · [English](README.md)
 
 Launcher nativo para macOS que abre **World of Warcraft 3.3.5a** (cliente
